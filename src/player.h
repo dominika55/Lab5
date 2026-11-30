@@ -7,6 +7,8 @@
 #define PLAYER_MAX_HP        100
 #define PLAYER_MAX_STAMINA   50
 #define PLAYER_START_GOLD    0
+#define PLAYER_START_ATTACK   5
+#define PLAYER_START_DEFENSE  2
 
 #define BUFF_CHANCE_PERCENT   5
 #define BUFF_DURATION_TURNS   10
@@ -56,6 +58,8 @@ typedef struct Player {
     int      stamina;
     int      max_stamina;
     int      gold;
+    int      attack;
+    int      defense;
     int      x;
     int      y;
     ItemType inventory[INVENTORY_SIZE];
