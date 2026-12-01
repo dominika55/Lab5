@@ -20,7 +20,7 @@ Map *map_create(int width, int height) {
     for (int i = 0; i < height; ++i) {
         m->grid[i] = (TileType *)calloc(width, sizeof(TileType));
         if (m->grid[i] == NULL) {
-            printf("Ошибка: не удалось выделить память под строки карты\n");
+            printf("Ошибка: не удалось выделить память под столбцы карты\n");
             for (int j = 0; j < i; ++j) free(m->grid[j]);
             free(m->grid);
             free(m);
@@ -31,15 +31,42 @@ Map *map_create(int width, int height) {
     m->width  = width;
     m->height = height;
     m->floor  = 1;
+
+    m->entities = NULL;
+    m->entity_count = 0;
+
     return m;
 }
 
 void map_destroy(Map *m) {
     if (m == NULL) return;
+
+    map_clear_entities(m);
+
     for (int i = 0; i < m->height; ++i) free(m->grid[i]);
     free(m->grid);
     printf("Память структуры по адресу %p освобождена\n", (void *)m);
     free(m);
+}
+
+void map_spawn_entities(Map *m) {
+    if (m == NULL) return;
+
+    map_clear_entities(m);
+
+    int count = entity_count_by_area(m->width, m->height);
+
+    m->entities = entity_create_array(count, m->floor, m->width, m->height);
+    m->entity_count = (m->entities != NULL) ? count : 0;
+}
+
+void map_clear_entities(Map *m) {
+    if (m == NULL) return;
+    if (m->entities != NULL) {
+        entity_destroy_array(m->entities);
+        m->entities = NULL;
+    }
+    m->entity_count = 0;
 }
 
 void map_generate(Map *m) {
@@ -67,6 +94,8 @@ void map_generate(Map *m) {
     m->grid[cy][cx] = TILE_EMPTY;
 
     m->grid[m->height - 2][m->width - 2] = TILE_EXIT;
+
+    map_spawn_entities(m);
 }
 
 void map_print(const Map *m, const Player *p, const GameTime *t) {
@@ -87,6 +116,21 @@ void map_print(const Map *m, const Player *p, const GameTime *t) {
                 putchar('@');
                 continue;
             }
+
+            char cell = 0;
+            for (int k = 0; k < m->entity_count; ++k) {
+                if (m->entities[k].is_alive &&
+                    m->entities[k].x == j &&
+                    m->entities[k].y == i) {
+                    cell = m->entities[k].symbol;
+                    break;
+                }
+            }
+            if (cell != 0) {
+                putchar(cell);
+                continue;
+            }
+
             switch (m->grid[i][j]) {
                 case TILE_WALL:  putchar('#'); break;
                 case TILE_EMPTY: putchar('.'); break;
@@ -114,6 +158,14 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
     }
 
     if (nx < 0 || nx >= m->width || ny < 0 || ny >= m->height) return 1;
+
+    int interaction = entity_interact(m->entities, m->entity_count, nx, ny, p);
+    if (interaction != 0) {
+        p->stamina -= 2;
+        if (p->stamina <= 0) { p->stamina = 0; return -1; }
+        if (interaction == -1) return -1;
+        return 1;
+    }
 
     if (m->grid[ny][nx] == TILE_WALL ||
         m->grid[ny][nx] == TILE_TREE ||
@@ -156,12 +208,17 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
     }
 
     if (m->grid[ny][nx] == TILE_EXIT) {
+        if (p->stamina < STAIR_COST) {
+            printf("Не хватает сил на переход! Нужно %d, у вас %d.\n",
+                   STAIR_COST, p->stamina);
+            return 1;
+        }
+
         m->floor += 1;
         int reward = GOLD_PER_FLOOR * m->floor;
         p->gold += reward;
 
         p->stamina -= STAIR_COST;
-        if (p->stamina < 0) p->stamina = 0;
 
         t->hour += 1;
         if (t->hour >= 24) { t->hour -= 24; t->day++; }
@@ -172,7 +229,6 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
         p->x = m->width / 2;
         p->y = m->height / 2;
 
-        if (p->stamina <= 0) return -1;
         if (t->hour == 2) return -1;
     }
     return 1;
