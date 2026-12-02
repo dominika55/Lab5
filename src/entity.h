@@ -42,5 +42,6 @@ void    entity_destroy_array(Entity *entities);
 
 void    entity_generate(Entity *entities, int count, int floor, int map_width, int map_height);
 int     entity_interact(Entity *entities, int count, int tx, int ty, Player *p);
+int     entity_count_by_area(int map_width, int map_height);
 
 #endif // ENTITY_H
