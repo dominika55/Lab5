@@ -24,6 +24,10 @@ Player *player_create(const char *name) {
     p->stamina     = PLAYER_MAX_STAMINA;
     p->max_stamina = PLAYER_MAX_STAMINA;
     p->gold        = PLAYER_START_GOLD;
+    p->attack      = PLAYER_START_ATTACK;
+    p->defense     = PLAYER_START_DEFENSE;
+    p->resources_gathered = 0;
+    p->monsters_killed    = 0;
     p->x           = 0;
     p->y           = 0;
 
