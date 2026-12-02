@@ -60,6 +60,8 @@ typedef struct Player {
     int      gold;
     int      attack;
     int      defense;
+    int      resources_gathered;
+    int      monsters_killed;
     int      x;
     int      y;
     ItemType inventory[INVENTORY_SIZE];
