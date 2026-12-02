@@ -164,3 +164,27 @@ void unpack_map(void) {
         printf("Распаковка завершена с ошибками\n");
     }
 }
+
+void save_raid_diary(const Player *p, const GameTime *t, int floor) {
+    if (p == NULL || t == NULL) return;
+
+    FILE *fp = fopen("diary.txt", "a");
+    if (fp == NULL) {
+        printf("Не удалось открыть diary.txt\n");
+        return;
+    }
+
+    fseek(fp, 0, SEEK_END);
+    if (ftell(fp) > 0) {
+        fprintf(fp, "\n\n");
+    }
+
+    fprintf(fp, "Фермер: %s\n", p->name);
+    fprintf(fp, "День: %d, этаж: %d\n", t->day, floor);
+    fprintf(fp, "Золото: %d\n", p->gold);
+    fprintf(fp, "Ресурсов добыто: %d\n", p->resources_gathered);
+    fprintf(fp, "Монстров побеждено: %d\n", p->monsters_killed);
+
+    fclose(fp);
+    printf("Отчёт о походе записан в diary.txt\n");
+}
