@@ -124,6 +124,7 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
 
             if (e->hp <= 0) {
                 e->is_alive = 0;
+                p->resources_gathered++;
                 if (add_item_to_inventory(p, e->drop_item_id)) {
                     printf("Ресурс уничтожен. Получено: %s\n", item_name(e->drop_item_id));
                 } else {
@@ -142,6 +143,7 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
 
             if (e->hp <= 0) {
                 e->is_alive = 0;
+                p->monsters_killed++;
                 p->gold += MONSTER_GOLD_BASE;
                 printf("Монстр побеждён! +%d золота\n", MONSTER_GOLD_BASE);
                 return 1;
