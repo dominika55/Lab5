@@ -173,7 +173,7 @@ void menu_adventure(Player *player, GameTime *time) {
             break;
         }
     }
-
+    save_raid_diary(player, time, map->floor);
     map_destroy(map);
 }
 
