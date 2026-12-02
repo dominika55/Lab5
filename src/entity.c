@@ -19,7 +19,7 @@ static int add_item_to_inventory(Player *p, int item_id) {
     return 0;
 }
 
-static int entity_count_by_area(int map_width, int map_height) {
+int entity_count_by_area(int map_width, int map_height) {
     int area = map_width * map_height;
     int count = (area * ENTITY_DENSITY_PERCENT) / 100;
     if (count < 1) count = 1;
