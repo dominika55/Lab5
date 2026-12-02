@@ -12,4 +12,6 @@ void clear_input_buffer(void);
 void save_diary(const Player *p, const GameTime *t);
 void unpack_map(void);
 
+void save_raid_diary(const Player *p, const GameTime *t, int floor);
+
 #endif // UTILS_H
