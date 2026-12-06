@@ -58,6 +58,15 @@ void map_spawn_entities(Map *m) {
 
     m->entities = entity_create_array(count, m->floor, m->width, m->height);
     m->entity_count = (m->entities != NULL) ? count : 0;
+
+    for (int i = 0; i < m->entity_count; ++i) {
+    while (m->grid[m->entities[i].y][m->entities[i].x] != TILE_EMPTY ||
+           (m->entities[i].x == m->width / 2 &&
+            m->entities[i].y == m->height / 2)) {
+        m->entities[i].x = 1 + rand() % (m->width - 2);
+        m->entities[i].y = 1 + rand() % (m->height - 2);
+    }
+}
 }
 
 void map_clear_entities(Map *m) {
@@ -72,22 +81,15 @@ void map_clear_entities(Map *m) {
 void map_generate(Map *m) {
     if (m == NULL) return;
 
-    int obstacle_chance = OBSTACLE_MIN + rand() % (OBSTACLE_MAX - OBSTACLE_MIN + 1);
-
     for (int i = 0; i < m->height; ++i) {
         for (int j = 0; j < m->width; ++j) {
             if (i == 0 || i == m->height - 1 || j == 0 || j == m->width - 1) {
                 m->grid[i][j] = TILE_WALL;
-            } else {
-                int r = rand() % 100;
-                if (r < obstacle_chance) {
-                    m->grid[i][j] = (rand() % 2 == 0) ? TILE_TREE : TILE_ROCK;
-                } else {
-                    m->grid[i][j] = TILE_EMPTY;
+            }else {
+                m->grid[i][j] = TILE_EMPTY;
                 }
             }
         }
-    }
 
     int cx = m->width / 2;
     int cy = m->height / 2;
@@ -101,9 +103,14 @@ void map_generate(Map *m) {
 void map_print(const Map *m, const Player *p, const GameTime *t) {
     if (m == NULL || p == NULL || t == NULL) return;
 
-    printf("\nHP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00",
+    int used = 0;
+    for (int k = 0; k < INVENTORY_SIZE; ++k) {
+    if (p->inventory[k] != ITEM_EMPTY) used++;
+    }
+
+    printf("\nHP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00 | Рюкзак: %d/%d",
            p->hp, p->max_hp, p->stamina, p->max_stamina,
-           p->gold, m->floor, t->hour);
+           p->gold, m->floor, t->hour, used, INVENTORY_SIZE);
 
     if (p->buff.type != STATUS_HEALTHY) {
         printf(" | %s (%d)", buff_name(p->buff.type), p->buff.turns_left);
@@ -134,8 +141,6 @@ void map_print(const Map *m, const Player *p, const GameTime *t) {
             switch (m->grid[i][j]) {
                 case TILE_WALL:  putchar('#'); break;
                 case TILE_EMPTY: putchar('.'); break;
-                case TILE_TREE:  putchar('T'); break;
-                case TILE_ROCK:  putchar('R'); break;
                 case TILE_EXIT:  putchar('Q'); break;
                 default:         putchar(' '); break;
             }
@@ -161,15 +166,14 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
 
     int interaction = entity_interact(m->entities, m->entity_count, nx, ny, p);
     if (interaction != 0) {
-        p->stamina -= 2;
-        if (p->stamina <= 0) { p->stamina = 0; return -1; }
-        if (interaction == -1) return -1;
-        return 1;
-    }
+    p->stamina -= 2;
+    if (p->stamina <= 0) { p->stamina = 0; return -1; }
+    if (interaction == -1) return -1;
+    if (interaction == 2) { p->x = nx; p->y = ny; }  
+    return 1;
+}
 
-    if (m->grid[ny][nx] == TILE_WALL ||
-        m->grid[ny][nx] == TILE_TREE ||
-        m->grid[ny][nx] == TILE_ROCK) {
+    if (m->grid[ny][nx] == TILE_WALL) {
         printf("Там препятствие!\n");
         return 1;
     }
@@ -209,8 +213,7 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
 
     if (m->grid[ny][nx] == TILE_EXIT) {
         if (p->stamina < STAIR_COST) {
-            printf("Не хватает сил на переход! Нужно %d, у вас %d.\n",
-                   STAIR_COST, p->stamina);
+            printf("Не хватает сил на переход! Нужно %d, у вас %d.\n", STAIR_COST, p->stamina);
             return 1;
         }
 
