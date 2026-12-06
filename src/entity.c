@@ -92,8 +92,8 @@ void entity_generate(Entity *entities, int count, int floor, int map_width, int 
         }
 
         entities[i].max_hp = entities[i].hp;
-        entities[i].x = rand() % map_width;
-        entities[i].y = rand() % map_height;
+        entities[i].x = 1 + rand() % (map_width - 2);
+        entities[i].y = 1 + rand() % (map_height - 2);
         entities[i].is_alive = 1;
     }
 }
@@ -114,7 +114,7 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
             if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
             e->is_alive = 0;
             printf("Вы съели ягоды: +%d HP, +%d выносливости\n", HEAL_HP_RESTORE, HEAL_STAMINA_RESTORE);
-            return 1;
+            return 2;
         }
 
         if (e->type == ENT_TREE || e->type == ENT_ROCK) {
@@ -139,7 +139,7 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
             int mon_dmg = damage_calc(e->attack, p->defense);
 
             e->hp -= hero_dmg;
-            printf("Бой: вы нанесли %d урона монстру\n", hero_dmg);
+            printf("Бой: вы нанесли %d урона. HP монстра: %d/%d\n", hero_dmg, e->hp, e->max_hp);
 
             if (e->hp <= 0) {
                 e->is_alive = 0;
