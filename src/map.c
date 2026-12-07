@@ -147,6 +147,8 @@ void map_print(const Map *m, const Player *p, const GameTime *t) {
         }
         putchar('\n');
     }
+
+    printf("\nПоследнее событие: %s\n", p->last_event);
 }
 
 int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
