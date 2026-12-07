@@ -60,7 +60,8 @@ void entity_generate(Entity *entities, int count, int floor, int map_width, int 
         if (r < 40)       entities[i].type = ENT_TREE;
         else if (r < 65)  entities[i].type = ENT_ROCK;
         else if (r < 80)  entities[i].type = ENT_HEAL;
-        else              entities[i].type = ENT_MONSTER;
+        else if (r < 95)  entities[i].type = ENT_MONSTER;
+        else              entities[i].type = ENT_PREY;
 
         switch (entities[i].type) {
             case ENT_TREE:
@@ -90,6 +91,13 @@ void entity_generate(Entity *entities, int count, int floor, int map_width, int 
                 entities[i].attack = (int)(MONSTER_ATTACK_BASE * mult);
                 entities[i].defense = (int)(MONSTER_DEFENSE_BASE * mult);
                 entities[i].drop_item_id = 0;
+                break;
+            case ENT_PREY:
+                entities[i].symbol = 'r';
+                entities[i].hp = PREY_HP_BASE;
+                entities[i].attack = 0;
+                entities[i].defense = 0;
+                entities[i].drop_item_id = ITEM_WOOL;
                 break;
             default:
                 break;
