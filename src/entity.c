@@ -146,6 +146,18 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
                 p->monsters_killed++;
                 p->gold += MONSTER_GOLD_BASE;
                 printf("Монстр побеждён! +%d золота\n", MONSTER_GOLD_BASE);
+
+                if (rand() % 100 < TROPHY_CHANCE_PERCENT) {
+                    int trophies[] = { ITEM_BONE, ITEM_WOOL, ITEM_FEATHER };
+                    int trophy = trophies[rand() % 3];
+                    
+                    if (add_item_to_inventory(p, trophy)) {
+                        printf("Монстр выронил трофей: %s\n", item_name(trophy));
+                    } else {
+                        printf("Рюкзак полон! Трофей пропал.\n");
+                    }
+                }
+                
                 return 1;
             }
 
