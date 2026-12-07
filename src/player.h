@@ -27,6 +27,9 @@ typedef enum ItemType {
     ITEM_STICK,
     ITEM_COAL,
     ITEM_BARK,
+    ITEM_BONE,
+    ITEM_WOOL,
+    ITEM_FEATHER,
     ITEM_COUNT         
 } ItemType;
 
