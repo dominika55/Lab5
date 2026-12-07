@@ -1,241 +1,242 @@
-#include "entity.h"
+#include "map.h"
 #include <stdio.h>
 #include <stdlib.h>
 
 
-static int damage_calc(int attack, int defense) {
-    int dmg = attack - defense / 2;
-    if (dmg < 1) dmg = 1;
-    return dmg;
-}
-
-static int add_item_to_inventory(Player *p, int item_id) {
-    for (int i = 0; i < INVENTORY_SIZE; ++i) {
-        if (p->inventory[i] == ITEM_EMPTY) {
-            p->inventory[i] = (ItemType)item_id;
-            return 1;
-        }
-    }
-    return 0;
-}
-
-int entity_count_by_area(int map_width, int map_height) {
-    int area = map_width * map_height;
-    int count = (area * ENTITY_DENSITY_PERCENT) / 100;
-    if (count < 1) count = 1;
-    return count;
-}
-
-
-Entity *entity_create_array(int count, int floor, int map_width, int map_height) {
-    if (count <= 0) {
-        count = entity_count_by_area(map_width, map_height);
-    }
-    if (count <= 0) return NULL;
-
-    Entity *entities = (Entity *)malloc(count * sizeof(Entity));
-    if (entities == NULL) {
-        printf("Ошибка: не удалось выделить память под сущности\n");
+Map *map_create(int width, int height) {
+    Map *m = (Map *)malloc(sizeof(Map));
+    if (m == NULL) {
+        printf("Ошибка: не удалось выделить память под карту\n");
         return NULL;
     }
 
-    entity_generate(entities, count, floor, map_width, map_height);
-    return entities;
-}
+    m->grid = (TileType **)malloc(height * sizeof(TileType *));
+    if (m->grid == NULL) {
+        printf("Ошибка: не удалось выделить память под строки карты\n");
+        free(m);
+        return NULL;
+    }
 
-void entity_destroy_array(Entity *entities) {
-    if (entities == NULL) return;
-    printf("Память массива сущностей по адресу %p освобождена\n", (void *)entities);
-    free(entities);
-}
-
-void entity_generate(Entity *entities, int count, int floor, int map_width, int map_height) {
-    if (entities == NULL) return;
-
-    double mult = 1.0;
-    for (int i = 1; i < floor; ++i) mult *= ENTITY_LEVEL_MULT;
-
-    for (int i = 0; i < count; ++i) {
-        int r = rand() % 100;
-        if (r < 40)       entities[i].type = ENT_TREE;
-        else if (r < 65)  entities[i].type = ENT_ROCK;
-        else if (r < 80)  entities[i].type = ENT_HEAL;
-        else if (r < 95)  entities[i].type = ENT_MONSTER;
-        else              entities[i].type = ENT_PREY;
-
-        switch (entities[i].type) {
-            case ENT_TREE:
-                entities[i].symbol = 'T';
-                entities[i].hp = (int)(TREE_HP_BASE * mult);
-                entities[i].attack = 0;
-                entities[i].defense = 0;
-                entities[i].drop_item_id = ITEM_WOOD;
-                break;
-            case ENT_ROCK:
-                entities[i].symbol = 'R';
-                entities[i].hp = (int)(ROCK_HP_BASE * mult);
-                entities[i].attack = 0;
-                entities[i].defense = 0;
-                entities[i].drop_item_id = ITEM_STONE;
-                break;
-            case ENT_HEAL:
-                entities[i].symbol = '+';
-                entities[i].hp = 1;
-                entities[i].attack = 0;
-                entities[i].defense = 0;
-                entities[i].drop_item_id = 0;
-                break;
-            case ENT_MONSTER:
-                entities[i].symbol = 'M';
-                entities[i].hp = (int)(MONSTER_HP_BASE * mult);
-                entities[i].attack = (int)(MONSTER_ATTACK_BASE * mult);
-                entities[i].defense = (int)(MONSTER_DEFENSE_BASE * mult);
-                entities[i].drop_item_id = 0;
-                break;
-            case ENT_PREY:
-                entities[i].symbol = 'r';
-                entities[i].hp = PREY_HP_BASE;
-                entities[i].attack = 0;
-                entities[i].defense = 0;
-                entities[i].drop_item_id = ITEM_WOOL;
-                break;
-            default:
-                break;
+    for (int i = 0; i < height; ++i) {
+        m->grid[i] = (TileType *)calloc(width, sizeof(TileType));
+        if (m->grid[i] == NULL) {
+            printf("Ошибка: не удалось выделить память под столбцы карты\n");
+            for (int j = 0; j < i; ++j) free(m->grid[j]);
+            free(m->grid);
+            free(m);
+            return NULL;
         }
+    }
 
-        entities[i].max_hp = entities[i].hp;
-        entities[i].x = 1 + rand() % (map_width - 2);
-        entities[i].y = 1 + rand() % (map_height - 2);
-        entities[i].is_alive = 1;
+    m->width  = width;
+    m->height = height;
+    m->floor  = 1;
+
+    m->entities = NULL;
+    m->entity_count = 0;
+
+    return m;
+}
+
+void map_destroy(Map *m) {
+    if (m == NULL) return;
+
+    map_clear_entities(m);
+
+    for (int i = 0; i < m->height; ++i) free(m->grid[i]);
+    free(m->grid);
+    printf("Память структуры по адресу %p освобождена\n", (void *)m);
+    free(m);
+}
+
+void map_spawn_entities(Map *m) {
+    if (m == NULL) return;
+
+    map_clear_entities(m);
+
+    int count = entity_count_by_area(m->width, m->height);
+
+    m->entities = entity_create_array(count, m->floor, m->width, m->height);
+    m->entity_count = (m->entities != NULL) ? count : 0;
+
+    for (int i = 0; i < m->entity_count; ++i) {
+    while (m->grid[m->entities[i].y][m->entities[i].x] != TILE_EMPTY ||
+           (m->entities[i].x == m->width / 2 &&
+            m->entities[i].y == m->height / 2)) {
+        m->entities[i].x = 1 + rand() % (m->width - 2);
+        m->entities[i].y = 1 + rand() % (m->height - 2);
     }
 }
+}
 
-int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
-    if (entities == NULL || p == NULL) return 0;
+void map_clear_entities(Map *m) {
+    if (m == NULL) return;
+    if (m->entities != NULL) {
+        entity_destroy_array(m->entities);
+        m->entities = NULL;
+    }
+    m->entity_count = 0;
+}
 
-    for (int i = 0; i < count; ++i) {
-        if (!entities[i].is_alive) continue;
-        if (entities[i].x != tx || entities[i].y != ty) continue;
+void map_generate(Map *m) {
+    if (m == NULL) return;
 
-        Entity *e = &entities[i];
-
-        if (e->type == ENT_HEAL) {
-            p->hp += HEAL_HP_RESTORE;
-            if (p->hp > p->max_hp) p->hp = p->max_hp;
-            p->stamina += HEAL_STAMINA_RESTORE;
-            if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
-            e->is_alive = 0;
-            snprintf(p->last_event, sizeof(p->last_event), "Вы съели ягоды: +%d HP, +%d выносливости", HEAL_HP_RESTORE, HEAL_STAMINA_RESTORE);
-            printf("%s\n", p->last_event);
-            return 2;
-        }
-
-        if (e->type == ENT_TREE || e->type == ENT_ROCK) {
-            int dmg = damage_calc(p->attack, 0);
-            e->hp -= dmg;
-
-            if (e->hp <= 0) {
-                e->is_alive = 0;
-                p->resources_gathered++;
-                if (add_item_to_inventory(p, e->drop_item_id)) {
-                    snprintf(p->last_event, sizeof(p->last_event), "Ресурс уничтожен. Получено: %s", item_name(e->drop_item_id));
-                } else {
-                    snprintf(p->last_event, sizeof(p->last_event), "Рюкзак полон! Ресурс пропал.");
+    for (int i = 0; i < m->height; ++i) {
+        for (int j = 0; j < m->width; ++j) {
+            if (i == 0 || i == m->height - 1 || j == 0 || j == m->width - 1) {
+                m->grid[i][j] = TILE_WALL;
+            }else {
+                m->grid[i][j] = TILE_EMPTY;
                 }
-            } else {
-                snprintf(p->last_event, sizeof(p->last_event), "Вы добыли %s: -%d прочности", item_name(e->drop_item_id), dmg);
             }
-            printf("%s\n", p->last_event);
-            return 1;
         }
 
-        if (e->type == ENT_MONSTER) {
-            int hero_dmg = damage_calc(p->attack, e->defense);
-            int mon_dmg = damage_calc(e->attack, p->defense);
+    int cx = m->width / 2;
+    int cy = m->height / 2;
+    m->grid[cy][cx] = TILE_EMPTY;
 
-            e->hp -= hero_dmg;
+    m->grid[m->height - 2][m->width - 2] = TILE_EXIT;
 
-            if (e->hp <= 0) {
-                e->is_alive = 0;
-                p->monsters_killed++;
-                p->gold += MONSTER_GOLD_BASE;
-
-                if (rand() % 100 < TROPHY_CHANCE_PERCENT) {
-                    int trophies[] = { ITEM_BONE, ITEM_WOOL, ITEM_FEATHER };
-                    int trophy = trophies[rand() % 3];
-
-                    if (add_item_to_inventory(p, trophy)) {
-                        snprintf(p->last_event, sizeof(p->last_event), "Монстр побеждён! +%d золота, трофей: %s", MONSTER_GOLD_BASE, item_name(trophy));
-                    } else {
-                        snprintf(p->last_event, sizeof(p->last_event), "Монстр побеждён! +%d золота, рюкзак полон", MONSTER_GOLD_BASE);
-                    }
-                } else {
-                    snprintf(p->last_event, sizeof(p->last_event), "Монстр побеждён! +%d золота", MONSTER_GOLD_BASE);
-                }
-                printf("%s\n", p->last_event);
-                return 1;
-            }
-            
-            p->hp -= mon_dmg;
-            snprintf(p->last_event, sizeof(p->last_event), "Бой: -%d урона монстру, монстр ответил -%d HP", hero_dmg, mon_dmg);
-            printf("%s\n", p->last_event);
-            if (p->hp <= 0) { p->hp = 0; return -1; }
-            return 1;
-        }
-
-        if (e->type == ENT_PREY) {
-            e->is_alive = 0;
-            p->gold += PREY_GOLD_BASE;
-            snprintf(p->last_event, sizeof(p->last_event), "Вы поймали дичь! +%d золота", PREY_GOLD_BASE);
-            printf("%s\n", p->last_event);
-
-            if (add_item_to_inventory(p, e->drop_item_id)) {
-                printf("Получен ресурс: %s\n", item_name(e->drop_item_id));
-            } else {
-                printf("Рюкзак полон! Ресурс пропал.\n");
-            }
-            return 1;
-        }
-    }
-
-    return 0;
+    map_spawn_entities(m);
 }
 
-int entity_move_preys(Entity *entities, int count, Player *p, int map_width, int map_height) {
-    if (entities == NULL || p == NULL) return 0;
+void map_print(const Map *m, const Player *p, const GameTime *t) {
+    if (m == NULL || p == NULL || t == NULL) return;
 
-    for (int i = 0; i < count; ++i) {
-        if (!entities[i].is_alive) continue;
-        if (entities[i].type != ENT_PREY) continue;
+    int used = 0;
+    for (int k = 0; k < INVENTORY_SIZE; ++k) {
+    if (p->inventory[k] != ITEM_EMPTY) used++;
+    }
 
-        int dx = entities[i].x - p->x;
-        int dy = entities[i].y - p->y;
-        int dist_x = dx < 0 ? -dx : dx;
-        int dist_y = dy < 0 ? -dy : dy;
+    printf("\nHP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00 | Рюкзак: %d/%d",
+           p->hp, p->max_hp, p->stamina, p->max_stamina,
+           p->gold, m->floor, t->hour, used, INVENTORY_SIZE);
 
-        if (dist_x > PREY_FLEE_RADIUS || dist_y > PREY_FLEE_RADIUS) continue;
+    if (p->buff.type != STATUS_HEALTHY) {
+        printf(" | %s (%d)", buff_name(p->buff.type), p->buff.turns_left);
+    }
+    printf("\n");
 
-        int new_x = entities[i].x;
-        int new_y = entities[i].y;
+    for (int i = 0; i < m->height; ++i) {
+        for (int j = 0; j < m->width; ++j) {
+            if (i == p->y && j == p->x) {
+                putchar('@');
+                continue;
+            }
 
-        if (dx != 0) new_x += (dx > 0) ? 1 : -1;
-        if (dy != 0) new_y += (dy > 0) ? 1 : -1;
+            char cell = 0;
+            for (int k = 0; k < m->entity_count; ++k) {
+                if (m->entities[k].is_alive &&
+                    m->entities[k].x == j &&
+                    m->entities[k].y == i) {
+                    cell = m->entities[k].symbol;
+                    break;
+                }
+            }
+            if (cell != 0) {
+                putchar(cell);
+                continue;
+            }
 
-        if (new_x < 0 || new_x >= map_width || new_y < 0 || new_y >= map_height) continue;
-
-        int blocked = 0;
-        for (int k = 0; k < count; ++k) {
-            if (k == i) continue;
-            if (entities[k].is_alive &&
-                entities[k].x == new_x && entities[k].y == new_y) {
-                blocked = 1;
-                break;
+            switch (m->grid[i][j]) {
+                case TILE_WALL:  putchar('#'); break;
+                case TILE_EMPTY: putchar('.'); break;
+                case TILE_EXIT:  putchar('Q'); break;
+                default:         putchar(' '); break;
             }
         }
-        if (blocked) continue;
-
-        entities[i].x = new_x;
-        entities[i].y = new_y;
+        putchar('\n');
     }
-    return 0;
+
+    printf("\nПоследнее событие: %s\n", p->last_event);
+}
+
+int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
+    if (m == NULL || p == NULL || t == NULL) return 0;
+    if (dir == DIR_QUIT) return 0;
+
+    int nx = p->x, ny = p->y;
+    switch (dir) {
+        case DIR_UP:    ny--; break;
+        case DIR_DOWN:  ny++; break;
+        case DIR_LEFT:  nx--; break;
+        case DIR_RIGHT: nx++; break;
+        default:        return 1;
+    }
+
+    if (nx < 0 || nx >= m->width || ny < 0 || ny >= m->height) return 1;
+
+    int interaction = entity_interact(m->entities, m->entity_count, nx, ny, p);
+    if (interaction != 0) {
+    p->stamina -= 2;
+    if (p->stamina <= 0) { p->stamina = 0; return -1; }
+    if (interaction == -1) return -1;
+    if (interaction == 2) { p->x = nx; p->y = ny; } 
+    entity_move_preys(m->entities, m->entity_count, p, m->width, m->height);  
+    return 1;
+}
+
+    if (m->grid[ny][nx] == TILE_WALL) {
+        printf("Там препятствие!\n");
+        return 1;
+    }
+
+    p->x = nx;
+    p->y = ny;
+
+    int stamina_cost = STEP_COST;
+    if (p->buff.type == STATUS_STRAIN) stamina_cost *= STRAIN_STAMINA_X2;
+    if (p->buff.type == STATUS_VIGOR)  stamina_cost = 0;
+
+    if (stamina_cost > 0 && p->stamina > 0) p->stamina -= stamina_cost;
+    if (p->stamina <= 0) { p->stamina = 0; return -1; }
+
+    if (p->buff.type == STATUS_POISON) {
+        p->hp -= POISON_HP_PER_STEP;
+        if (p->hp <= 0) { p->hp = 0; return -1; }
+    }
+
+    if (t->hour == 2) return -1;
+
+    buff_tick(&p->buff);
+
+    if (rand() % 100 < BUFF_CHANCE_PERCENT) {
+        int r = rand() % 3;
+        if (r == 0) {
+            buff_apply(&p->buff, STATUS_STRAIN);
+            printf("Колючка. Эффект: %s (%d шагов).\n", buff_name(STATUS_STRAIN), BUFF_DURATION_TURNS);
+        } else if (r == 1) {
+            buff_apply(&p->buff, STATUS_POISON);
+            printf("Странная ягода. Эффект: %s (%d шагов).\n", buff_name(STATUS_POISON), BUFF_DURATION_TURNS);
+        } else {
+            buff_apply(&p->buff, STATUS_VIGOR);
+            printf("Странная ягода. Эффект: %s (%d шагов).\n", buff_name(STATUS_VIGOR), BUFF_DURATION_TURNS);
+        }
+    }
+
+    if (m->grid[ny][nx] == TILE_EXIT) {
+        if (p->stamina < STAIR_COST) {
+            printf("Не хватает сил на переход! Нужно %d, у вас %d.\n", STAIR_COST, p->stamina);
+            return 1;
+        }
+
+        m->floor += 1;
+        int reward = GOLD_PER_FLOOR * m->floor;
+        p->gold += reward;
+
+        p->stamina -= STAIR_COST;
+
+        t->hour += 1;
+        if (t->hour >= 24) { t->hour -= 24; t->day++; }
+
+        printf("\n>>> Переход на этаж %d! Награда: +%d золота\n", m->floor, reward);
+
+        map_generate(m);
+        p->x = m->width / 2;
+        p->y = m->height / 2;
+
+        if (t->hour == 2) return -1;
+    }
+    entity_move_preys(m->entities, m->entity_count, p, m->width, m->height);
+    return 1;
 }
