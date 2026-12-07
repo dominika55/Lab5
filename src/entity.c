@@ -117,24 +117,27 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
             p->stamina += HEAL_STAMINA_RESTORE;
             if (p->stamina > p->max_stamina) p->stamina = p->max_stamina;
             e->is_alive = 0;
-            printf("Вы съели ягоды: +%d HP, +%d выносливости\n", HEAL_HP_RESTORE, HEAL_STAMINA_RESTORE);
+            snprintf(p->last_event, sizeof(p->last_event), "Вы съели ягоды: +%d HP, +%d выносливости", HEAL_HP_RESTORE, HEAL_STAMINA_RESTORE);
+            printf("%s\n", p->last_event);
             return 2;
         }
 
         if (e->type == ENT_TREE || e->type == ENT_ROCK) {
             int dmg = damage_calc(p->attack, 0);
             e->hp -= dmg;
-            printf("Вы добыли %s: -%d прочности\n", item_name(e->drop_item_id), dmg);
 
             if (e->hp <= 0) {
                 e->is_alive = 0;
                 p->resources_gathered++;
                 if (add_item_to_inventory(p, e->drop_item_id)) {
-                    printf("Ресурс уничтожен. Получено: %s\n", item_name(e->drop_item_id));
+                    snprintf(p->last_event, sizeof(p->last_event), "Ресурс уничтожен. Получено: %s", item_name(e->drop_item_id));
                 } else {
-                    printf("Рюкзак полон! Ресурс пропал.\n");
+                    snprintf(p->last_event, sizeof(p->last_event), "Рюкзак полон! Ресурс пропал.");
                 }
+            } else {
+                snprintf(p->last_event, sizeof(p->last_event), "Вы добыли %s: -%d прочности", item_name(e->drop_item_id), dmg);
             }
+            printf("%s\n", p->last_event);
             return 1;
         }
 
@@ -143,30 +146,31 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
             int mon_dmg = damage_calc(e->attack, p->defense);
 
             e->hp -= hero_dmg;
-            printf("Бой: вы нанесли %d урона. HP монстра: %d/%d\n", hero_dmg, e->hp, e->max_hp);
 
             if (e->hp <= 0) {
                 e->is_alive = 0;
                 p->monsters_killed++;
                 p->gold += MONSTER_GOLD_BASE;
-                printf("Монстр побеждён! +%d золота\n", MONSTER_GOLD_BASE);
 
                 if (rand() % 100 < TROPHY_CHANCE_PERCENT) {
                     int trophies[] = { ITEM_BONE, ITEM_WOOL, ITEM_FEATHER };
                     int trophy = trophies[rand() % 3];
-                    
-                    if (add_item_to_inventory(p, trophy)) {
-                        printf("Монстр выронил трофей: %s\n", item_name(trophy));
-                    } else {
-                        printf("Рюкзак полон! Трофей пропал.\n");
-                    }
-                }
 
+                    if (add_item_to_inventory(p, trophy)) {
+                        snprintf(p->last_event, sizeof(p->last_event), "Монстр побеждён! +%d золота, трофей: %s", MONSTER_GOLD_BASE, item_name(trophy));
+                    } else {
+                        snprintf(p->last_event, sizeof(p->last_event), "Монстр побеждён! +%d золота, рюкзак полон", MONSTER_GOLD_BASE);
+                    }
+                } else {
+                    snprintf(p->last_event, sizeof(p->last_event), "Монстр побеждён! +%d золота", MONSTER_GOLD_BASE);
+                }
+                printf("%s\n", p->last_event);
                 return 1;
             }
 
             p->hp -= mon_dmg;
-            printf("Монстр ответил: -%d HP\n", mon_dmg);
+            snprintf(p->last_event, sizeof(p->last_event), "Бой: -%d урона монстру, монстр ответил -%d HP", hero_dmg, mon_dmg);
+            printf("%s\n", p->last_event);
             if (p->hp <= 0) { p->hp = 0; return -1; }
             return 1;
         }
