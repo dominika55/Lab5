@@ -186,3 +186,42 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
 
     return 0;
 }
+
+int entity_move_preys(Entity *entities, int count, Player *p, int map_width, int map_height) {
+    if (entities == NULL || p == NULL) return 0;
+
+    for (int i = 0; i < count; ++i) {
+        if (!entities[i].is_alive) continue;
+        if (entities[i].type != ENT_PREY) continue;
+
+        int dx = entities[i].x - p->x;
+        int dy = entities[i].y - p->y;
+        int dist_x = dx < 0 ? -dx : dx;
+        int dist_y = dy < 0 ? -dy : dy;
+
+        if (dist_x > PREY_FLEE_RADIUS || dist_y > PREY_FLEE_RADIUS) continue;
+
+        int new_x = entities[i].x;
+        int new_y = entities[i].y;
+
+        if (dx != 0) new_x += (dx > 0) ? 1 : -1;
+        if (dy != 0) new_y += (dy > 0) ? 1 : -1;
+
+        if (new_x < 0 || new_x >= map_width || new_y < 0 || new_y >= map_height) continue;
+
+        int blocked = 0;
+        for (int k = 0; k < count; ++k) {
+            if (k == i) continue;
+            if (entities[k].is_alive &&
+                entities[k].x == new_x && entities[k].y == new_y) {
+                blocked = 1;
+                break;
+            }
+        }
+        if (blocked) continue;
+
+        entities[i].x = new_x;
+        entities[i].y = new_y;
+    }
+    return 0;
+}
