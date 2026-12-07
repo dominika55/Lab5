@@ -175,11 +175,25 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
                 printf("%s\n", p->last_event);
                 return 1;
             }
-
+            
             p->hp -= mon_dmg;
             snprintf(p->last_event, sizeof(p->last_event), "Бой: -%d урона монстру, монстр ответил -%d HP", hero_dmg, mon_dmg);
             printf("%s\n", p->last_event);
             if (p->hp <= 0) { p->hp = 0; return -1; }
+            return 1;
+        }
+
+        if (e->type == ENT_PREY) {
+            e->is_alive = 0;
+            p->gold += PREY_GOLD_BASE;
+            snprintf(p->last_event, sizeof(p->last_event), "Вы поймали дичь! +%d золота", PREY_GOLD_BASE);
+            printf("%s\n", p->last_event);
+
+            if (add_item_to_inventory(p, e->drop_item_id)) {
+                printf("Получен ресурс: %s\n", item_name(e->drop_item_id));
+            } else {
+                printf("Рюкзак полон! Ресурс пропал.\n");
+            }
             return 1;
         }
     }
