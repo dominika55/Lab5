@@ -129,6 +129,9 @@ const char *item_name(ItemType t) {
         case ITEM_STICK:   return "палка";
         case ITEM_COAL:    return "уголь";
         case ITEM_BARK:    return "кора";
+        case ITEM_BONE:    return "кость";
+        case ITEM_WOOL:    return "шерсть";
+        case ITEM_FEATHER: return "перо";
         default:           return "неизвестный предмет";
     }
 }
