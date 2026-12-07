@@ -57,9 +57,9 @@ void entity_generate(Entity *entities, int count, int floor, int map_width, int 
 
     for (int i = 0; i < count; ++i) {
         int r = rand() % 100;
-        if (r < 50)       entities[i].type = ENT_TREE;
-        else if (r < 80)  entities[i].type = ENT_ROCK;
-        else if (r < 90)  entities[i].type = ENT_HEAL;
+        if (r < 40)       entities[i].type = ENT_TREE;
+        else if (r < 65)  entities[i].type = ENT_ROCK;
+        else if (r < 80)  entities[i].type = ENT_HEAL;
         else              entities[i].type = ENT_MONSTER;
 
         switch (entities[i].type) {
@@ -67,24 +67,28 @@ void entity_generate(Entity *entities, int count, int floor, int map_width, int 
                 entities[i].symbol = 'T';
                 entities[i].hp = (int)(TREE_HP_BASE * mult);
                 entities[i].attack = 0;
+                entities[i].defense = 0;
                 entities[i].drop_item_id = ITEM_WOOD;
                 break;
             case ENT_ROCK:
                 entities[i].symbol = 'R';
                 entities[i].hp = (int)(ROCK_HP_BASE * mult);
                 entities[i].attack = 0;
+                entities[i].defense = 0;
                 entities[i].drop_item_id = ITEM_STONE;
                 break;
             case ENT_HEAL:
                 entities[i].symbol = '+';
                 entities[i].hp = 1;
                 entities[i].attack = 0;
+                entities[i].defense = 0;
                 entities[i].drop_item_id = 0;
                 break;
             case ENT_MONSTER:
                 entities[i].symbol = 'M';
                 entities[i].hp = (int)(MONSTER_HP_BASE * mult);
                 entities[i].attack = (int)(MONSTER_ATTACK_BASE * mult);
+                entities[i].defense = (int)(MONSTER_DEFENSE_BASE * mult);
                 entities[i].drop_item_id = 0;
                 break;
             default:
@@ -135,7 +139,7 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
         }
 
         if (e->type == ENT_MONSTER) {
-            int hero_dmg = damage_calc(p->attack, 0);
+            int hero_dmg = damage_calc(p->attack, e->defense);
             int mon_dmg = damage_calc(e->attack, p->defense);
 
             e->hp -= hero_dmg;
@@ -157,7 +161,7 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
                         printf("Рюкзак полон! Трофей пропал.\n");
                     }
                 }
-                
+
                 return 1;
             }
 
