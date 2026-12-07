@@ -7,10 +7,8 @@
 #include <time.h>
 
 #define FORBIDDEN_HOUR      2
-#define MIN_STAMINA         1
 #define FAINT_GOLD_DIVIDER  2
 #define MAX_WAIT_HOURS      12
-
 
 typedef enum MenuCode {
     MENU_EXIT                = 0,
@@ -121,6 +119,18 @@ Direction read_direction(void) {
     }
 }
 
+void game_input(Direction *dir) {
+    *dir = read_direction();
+}
+
+void game_update(Map *map, Player *player, GameTime *time, Direction dir, int *result) {
+    *result = map_step(map, player, time, dir);
+}
+
+void game_render(Map *map, Player *player, GameTime *time) {
+    map_print(map, player, time);
+}
+
 void menu_adventure(Player *player, GameTime *time) {
     if (player == NULL) {
         printf("Сначала создайте персонажа!\n");
@@ -137,25 +147,27 @@ void menu_adventure(Player *player, GameTime *time) {
         return;
     }
 
-    Map *map = map_create(MAP_WIDTH, MAP_HEIGHT);
+    int w = MAP_MIN_SIZE + rand() % (MAP_MAX_SIZE - MAP_MIN_SIZE + 1);
+    int h = MAP_MIN_SIZE + rand() % (MAP_MAX_SIZE - MAP_MIN_SIZE + 1);
+    Map *map = map_create(w, h);
     if (map == NULL) {
         printf("Не удалось создать карту.\n");
         return;
     }
 
     map_generate(map);
-    player->x = MAP_WIDTH / 2;
-    player->y = MAP_HEIGHT / 2;
+    player->x = map->width / 2;
+    player->y = map->height / 2;
 
     while (1) {
-        map_print(map, player, time);
+        game_render(map, player, time);
 
-        Direction dir = read_direction();
-        if (dir == DIR_NONE) {
-            continue;
-        }
+        Direction dir;
+        game_input(&dir);
+        if (dir == DIR_NONE) continue;
 
-        int result = map_step(map, player, time, dir);
+        int result;
+        game_update(map, player, time, dir, &result);
 
         if (result == 0) {
             printf("Штатный выход. Всё золото остаётся при вас.\n");
@@ -165,10 +177,6 @@ void menu_adventure(Player *player, GameTime *time) {
         if (result == -1) {
             printf("\nОбморок! Спасатели доставили вас домой.\n");
             player->gold = player->gold / FAINT_GOLD_DIVIDER;
-
-            if (player->stamina == 0) {
-                player->stamina = MIN_STAMINA;
-            }
             buff_init(&player->buff);
             break;
         }
