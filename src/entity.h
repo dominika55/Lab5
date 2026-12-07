@@ -9,10 +9,12 @@
 #define ROCK_HP_BASE          15
 #define MONSTER_HP_BASE       20
 #define MONSTER_ATTACK_BASE   4
+#define MONSTER_DEFENSE_BASE  1
 #define MONSTER_GOLD_BASE     10
 #define HEAL_HP_RESTORE       15
 #define HEAL_STAMINA_RESTORE  10
 #define ENTITY_LEVEL_MULT     1.5
+#define TROPHY_CHANCE_PERCENT 30
 
 
 typedef enum EntityType {
