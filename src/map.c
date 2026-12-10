@@ -55,18 +55,22 @@ void map_spawn_entities(Map *m) {
     map_clear_entities(m);
 
     int count = entity_count_by_area(m->width, m->height);
-
     m->entities = entity_create_array(count, m->floor, m->width, m->height);
     m->entity_count = (m->entities != NULL) ? count : 0;
+    if (m->entities == NULL) return;
+
+    int cx = m->width / 2;
+    int cy = m->height / 2;
+    int ex = m->width - 2;
+    int ey = m->height - 2;
 
     for (int i = 0; i < m->entity_count; ++i) {
-    while (m->grid[m->entities[i].y][m->entities[i].x] != TILE_EMPTY ||
-           (m->entities[i].x == m->width / 2 &&
-            m->entities[i].y == m->height / 2)) {
-        m->entities[i].x = 1 + rand() % (m->width - 2);
-        m->entities[i].y = 1 + rand() % (m->height - 2);
+        if (!m->entities[i].is_alive) continue;
+        if ((m->entities[i].x == cx && m->entities[i].y == cy) ||
+            (m->entities[i].x == ex && m->entities[i].y == ey)) {
+            m->entities[i].is_alive = 0;
+        }
     }
-}
 }
 
 void map_clear_entities(Map *m) {
@@ -168,11 +172,12 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
 
     int interaction = entity_interact(m->entities, m->entity_count, nx, ny, p);
     if (interaction != 0) {
-    p->stamina -= 2;
-    if (p->stamina <= 0) { p->stamina = 0; return -1; }
-    if (interaction == -1) return -1;
-    if (interaction == 2) { p->x = nx; p->y = ny; }  
-    return 1;
+        if (interaction == -1) return -1;
+        p->stamina -= 2;
+        if (p->stamina <= 0) { p->stamina = 0; return -1; }
+        if (interaction == 2) { p->x = nx; p->y = ny; } 
+        entity_move_preys(m->entities, m->entity_count, p, m->width, m->height);  
+        return 1;
 }
 
     if (m->grid[ny][nx] == TILE_WALL) {
@@ -236,5 +241,6 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
 
         if (t->hour == 2) return -1;
     }
+    entity_move_preys(m->entities, m->entity_count, p, m->width, m->height);
     return 1;
 }
