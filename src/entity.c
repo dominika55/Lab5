@@ -59,10 +59,10 @@ void entity_generate(Entity *entities, int count, int floor, int map_width, int 
 
     for (int i = 0; i < count; ++i) {
         int r = rand() % 100;
-        if (r < 40)       entities[i].type = ENT_TREE;
-        else if (r < 65)  entities[i].type = ENT_ROCK;
-        else if (r < 80)  entities[i].type = ENT_HEAL;
-        else if (r < 95)  entities[i].type = ENT_MONSTER;
+        if (r < 30)       entities[i].type = ENT_TREE;
+        else if (r < 55)  entities[i].type = ENT_ROCK;
+        else if (r < 70)  entities[i].type = ENT_HEAL;
+        else if (r < 85)  entities[i].type = ENT_MONSTER;
         else              entities[i].type = ENT_PREY;
 
         switch (entities[i].type) {
@@ -123,6 +123,7 @@ void entity_generate(Entity *entities, int count, int floor, int map_width, int 
             continue;
         }
         entities[i].is_alive = 1;
+        entities[i].stuck = 0;
     }
 }
 
@@ -196,6 +197,10 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
         }
 
         if (e->type == ENT_PREY) {
+            if (!e->stuck) {
+                snprintf(p->last_event, sizeof(p->last_event), "Зверёк увернулся и убежал!");
+                return 1;
+            }
             e->is_alive = 0;
             p->gold += PREY_GOLD_BASE;
 
@@ -211,6 +216,16 @@ int entity_interact(Entity *entities, int count, int tx, int ty, Player *p) {
     return 0;
 }
 
+static int prey_cell_blocked(Entity *entities, int count, int self, int x, int y, Player *p) {
+    if (x == p->x && y == p->y) return 1;
+    for (int k = 0; k < count; ++k) {
+        if (k == self) continue;
+        if (entities[k].is_alive && entities[k].x == x && entities[k].y == y)
+            return 1;
+    }
+    return 0;
+}
+
 int entity_move_preys(Entity *entities, int count, Player *p, int map_width, int map_height) {
     if (entities == NULL || p == NULL) return 0;
 
@@ -223,29 +238,66 @@ int entity_move_preys(Entity *entities, int count, Player *p, int map_width, int
         int dist_x = dx < 0 ? -dx : dx;
         int dist_y = dy < 0 ? -dy : dy;
 
-        if (dist_x > PREY_FLEE_RADIUS || dist_y > PREY_FLEE_RADIUS) continue;
+        if (dist_x > PREY_FLEE_RADIUS || dist_y > PREY_FLEE_RADIUS) {
+            entities[i].stuck = 0;
+            continue;
+        }
 
-        int new_x = entities[i].x;
-        int new_y = entities[i].y;
+        if (dx == 0 && dy == 0) {
+            entities[i].stuck = 0;
+            continue;
+        }
 
-        if (dx != 0) new_x += (dx > 0) ? 1 : -1;
-        if (dy != 0) new_y += (dy > 0) ? 1 : -1;
+        int sx = (dx > 0) - (dx < 0);
+        int sy = (dy > 0) - (dy < 0);
 
-        if (new_x < 1 || new_x > map_width - 2 || new_y < 1 || new_y > map_height - 2) continue;
+        int moved = 0;
 
-        int blocked = 0;
-        for (int k = 0; k < count; ++k) {
-            if (k == i) continue;
-            if (entities[k].is_alive &&
-                entities[k].x == new_x && entities[k].y == new_y) {
-                blocked = 1;
-                break;
+        if (dist_x >= dist_y) {
+            if (sx != 0) {
+                int nx = entities[i].x + sx;
+                int ny = entities[i].y;
+                if (nx >= 1 && nx <= map_width - 2 &&
+                    ny >= 1 && ny <= map_height - 2 &&
+                    !prey_cell_blocked(entities, count, i, nx, ny, p)) {
+                    entities[i].x = nx;
+                    moved = 1;
+                }
+            }
+            if (!moved && sy != 0) {
+                int nx = entities[i].x;
+                int ny = entities[i].y + sy;
+                if (nx >= 1 && nx <= map_width - 2 &&
+                    ny >= 1 && ny <= map_height - 2 &&
+                    !prey_cell_blocked(entities, count, i, nx, ny, p)) {
+                    entities[i].y = ny;
+                    moved = 1;
+                }
+            }
+        } else {
+            if (sy != 0) {
+                int nx = entities[i].x;
+                int ny = entities[i].y + sy;
+                if (nx >= 1 && nx <= map_width - 2 &&
+                    ny >= 1 && ny <= map_height - 2 &&
+                    !prey_cell_blocked(entities, count, i, nx, ny, p)) {
+                    entities[i].y = ny;
+                    moved = 1;
+                }
+            }
+            if (!moved && sx != 0) {
+                int nx = entities[i].x + sx;
+                int ny = entities[i].y;
+                if (nx >= 1 && nx <= map_width - 2 &&
+                    ny >= 1 && ny <= map_height - 2 &&
+                    !prey_cell_blocked(entities, count, i, nx, ny, p)) {
+                    entities[i].x = nx;
+                    moved = 1;
+                }
             }
         }
-        if (blocked) continue;
 
-        entities[i].x = new_x;
-        entities[i].y = new_y;
+        entities[i].stuck = moved ? 0 : 1;
     }
     return 0;
 }
