@@ -49,13 +49,13 @@ void map_destroy(Map *m) {
     free(m);
 }
 
-void map_spawn_entities(Map *m) {
-    if (m == NULL) return;
+void map_spawn_entities(Map *m, Player *p) {
+    if (m == NULL || p == NULL) return;
 
     map_clear_entities(m);
 
     int count = entity_count_by_area(m->width, m->height);
-    m->entities = entity_create_array(count, m->floor, m->width, m->height);
+    m->entities = entity_create_array(count, m->floor, m->width, m->height, p);
     m->entity_count = (m->entities != NULL) ? count : 0;
     if (m->entities == NULL) return;
 
@@ -82,7 +82,7 @@ void map_clear_entities(Map *m) {
     m->entity_count = 0;
 }
 
-void map_generate(Map *m) {
+void map_generate(Map *m, Player *p) {
     if (m == NULL) return;
 
     for (int i = 0; i < m->height; ++i) {
@@ -101,7 +101,7 @@ void map_generate(Map *m) {
 
     m->grid[m->height - 2][m->width - 2] = TILE_EXIT;
 
-    map_spawn_entities(m);
+    map_spawn_entities(m, p);
 }
 
 void map_print(const Map *m, const Player *p, const GameTime *t) {
@@ -181,7 +181,7 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
 }
 
     if (m->grid[ny][nx] == TILE_WALL) {
-        printf("Там препятствие!\n");
+        snprintf(p->last_event, sizeof(p->last_event), "Там препятствие!");
         return 1;
     }
 
@@ -220,7 +220,7 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
 
     if (m->grid[ny][nx] == TILE_EXIT) {
         if (p->stamina < STAIR_COST) {
-            printf("Не хватает сил на переход! Нужно %d, у вас %d.\n", STAIR_COST, p->stamina);
+            snprintf(p->last_event, sizeof(p->last_event), "Не хватает сил на переход!");
             return 1;
         }
 
@@ -235,7 +235,7 @@ int map_step(Map *m, Player *p, GameTime *t, Direction dir) {
 
         printf("\n>>> Переход на этаж %d! Награда: +%d золота\n", m->floor, reward);
 
-        map_generate(m);
+        map_generate(m, p);
         p->x = m->width / 2;
         p->y = m->height / 2;
 
